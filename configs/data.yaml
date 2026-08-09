@@ -1,0 +1,55 @@
+# Data Configuration — Sea-ice and Lead Classification
+#
+# Source: Sentinel-3 OLCI Level-1 EFR from CDSE (Copernicus Data Space Ecosystem)
+# Labels: IRIS masks (mask.png — yellow=lead, white=sea ice)
+#
+# Quick-start options:
+#   A) Use the synthetic demo dataset (no downloads required):
+#        make demo-dataset
+#   B) Download your real data via the ingest script:
+#        make download-data
+#   C) Run the full Airflow pipeline:
+#        make airflow-run
+#
+
+# ── Query / discovery parameters ──────────────────────────────────────────────
+query:
+  start_date: "2018-03-07"
+  end_date:   "2018-03-07"
+  collection:   "SENTINEL-3"
+  product_type: "OL_1_EFR"
+  # Barents Sea / Svalbard Arctic region (adjust as needed)
+  roi_polygon: "POLYGON ((-20 70, 40 70, 40 90, -20 90, -20 70))"
+  # Pin to a specific scene that matches the IRIS mask.png annotation.
+  # The sensing-start timestamp is extracted from this name and used with a
+  # contains() filter, so any processing baseline (NRT or reprocessed) is matched.
+  # Remove (or comment out) this line to download ALL scenes in the date range.
+  product_name: "S3A_OL_1_EFR____20180307T054004_20180307T054119_20180308T091959_0075_028_319_1620_LN1_O_NT_002"
+
+# ── Ingestion options ──────────────────────────────────────────────────────────
+ingestion:
+  # Number of horizontal chunks to split each scene into (for IRIS compatibility)
+  n_chunks: 5
+  chunk_dir: "data/raw/chunks"
+  # Place your IRIS mask.png files here (one per scene chunk, or a single global mask)
+  mask_dir:  "data/external/masks"
+
+# ── Processing parameters ──────────────────────────────────────────────────────
+processing:
+  patch_size:   3     # 3×3 spatial window around each pixel
+  n_bands:      21    # OLCI spectral bands (Oa01–Oa21)
+  test_size:    0.1   # Fraction of patches held out for validation
+  random_state: 42    # Reproducibility seed for train/test split and balancing
+
+  # Pixel-space ROI within each chunk that the IRIS mask annotates.
+  # Format: [x1, y1, x2, y2] — matches the IRIS interface coordinates.
+  # roi = chunk[y1:y2, x1:x2] → must equal mask.png native size (H=y2-y1, W=x2-x1).
+  # Derived from the reference notebook: x1=100, y1=700, x2=300, y2=1000
+  # → roi shape (300, 200, 21) == mask.png shape (300, 200).
+  roi_coords: [100, 700, 300, 1000]
+
+  # Index of the chunk (0-based) that the IRIS mask annotates.
+  # Verified by correlation against the reference Week2 chunk_3.npy:
+  #   chunk_2 has mean|diff|=0.00151 (nearest match of all 5 chunks).
+  # Only this chunk is used for patch extraction; all others are skipped.
+  mask_chunk_idx: 2

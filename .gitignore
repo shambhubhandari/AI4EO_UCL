@@ -1,0 +1,89 @@
+
+# Environment Variables
+.env
+.env.*
+!.env.example
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Data
+data/raw/
+data/interim/
+data/processed/
+*.zip
+*.SAFE
+*.SEN3
+
+# Models (subdirectory layout: models/<type>/model.pkl|model.keras)
+models/**/*.pkl
+models/**/*.keras
+models/**/*.h5
+models/champion_info.json
+
+# Reports — generated outputs, not source
+reports/*.png
+reports/*.npz
+reports/figures/evaluation/
+reports/figures/diagnostics/
+reports/figures/spatial_map.png
+reports/metrics/
+
+# Predictions
+data/predictions/
+
+# Singularity images
+*.sif
+*.simg
+
+# Logs
+logs/
+pipeline.log
+
+# Airflow runtime state (DB, passwords, PIDs)
+airflow/airflow.db
+airflow/airflow.db-shm
+airflow/airflow.db-wal
+airflow/*.pid
+airflow/*.err
+airflow/simple_auth_manager_passwords.json.generated
+
+# MLflow artifacts & run metadata (generated, not source)
+models/artifacts/
+mlartifacts/
+mlruns/
+mlflow.db
+mlruns.db
+
+# Optuna study database
+logs/optuna.db
+
+# Python build artifacts
+*.egg-info/
+.ipynb_checkpoints/
+
+# Airflow generated state / secrets
+airflow/standalone_admin_password.txt
+airflow/webserver_config.py
+
+# Generated EDA figures
+reports/figures/eda/
+
+# Airflow regenerates this on every start; paths inside are container-specific.
+# All settings that matter are set explicitly in docker-compose.yml.
+airflow/airflow.cfg
+
+# Generator scripts
+generate_diagram.py
+
+# Ignore scratch notebooks
+notebooks/*.ipynb
+notebooks/*.png
+!notebooks/EDA.ipynb
+
+# Ignore reports and large reference files
+reports/
+references/*
+!references/.gitkeep

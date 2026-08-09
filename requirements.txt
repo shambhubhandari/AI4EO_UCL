@@ -1,0 +1,62 @@
+# Deep Learning
+tensorflow>=2.15.0
+
+# Data Science
+# numpy is capped below 2.0 because GPy 1.13.2 declares numpy<2.0.0.
+# Without this cap pip resolves numpy 2.x first, then backtracks hard.
+numpy>=1.24.0,<2.0.0
+# cv2 is imported by src/data/transform.py and src/visualization/spatial_map.py
+opencv-python-headless>=4.8,<5
+scikit-learn>=1.3.0
+matplotlib>=3.7.0
+scipy>=1.12.0
+
+# Geospatial and Projections
+# rasterio 1.5.0 ships no cp311 x86_64 wheel — it would trigger a source build
+# requiring GDAL headers + a compiler. 1.4.x has wheels; stay there on py3.11.
+rasterio>=1.4.0,<1.5.0
+pyproj>=3.7.0
+
+# NetCDF and Scientific I/O
+netCDF4>=1.6.0
+
+# Data Manipulation
+pandas>=2.0.0
+
+# Gaussian Processes
+# 1.13.1+ is the first release with cp311 wheels (older ones compile from source)
+GPy>=1.13.1
+
+# Hyperparameter Search
+optuna>=3.0.0
+
+# Config
+PyYAML>=6.0
+python-dotenv
+
+# Orchestration
+# Pinned exactly: the Dockerfile installs this version against Airflow's
+# official constraints file, which is what makes the build fast and repeatable.
+# The DAG uses Airflow 2.x imports (airflow.operators.*), so do NOT move to 3.x
+# without updating airflow/dags/ml_pipeline_dag.py.
+apache-airflow==2.11.2
+
+# Experiment Tracking
+mlflow>=2.10.0
+
+# Model Serving
+fastapi>=0.110.0
+uvicorn[standard]>=0.29.0
+pillow>=10.0.0
+
+# Testing / linting (CI installs flake8 separately; included here so
+# `make lint` and `make test` work inside the training container)
+pytest>=7.0.0
+pytest-timeout>=2.1.0
+flake8>=6.0.0
+
+# Notebooks — `make notebook` serves notebooks/ from the training image, so the
+# kernel has the same TF/sklearn/GDAL stack as the pipeline. seaborn is imported
+# by notebooks/EDA_Sea_ice_Lead_Classification.ipynb.
+jupyterlab>=4.0.0
+seaborn>=0.13.0

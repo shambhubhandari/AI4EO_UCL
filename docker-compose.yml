@@ -1,0 +1,194 @@
+# =============================================================================
+# Sea-ice and Lead Classification — Docker Compose
+#
+# Services
+# --------
+#   mlflow    Tracking server + model registry (SQLite backend in ./mlruns)
+#   airflow   Scheduler + webserver (owns the full ML pipeline at runtime)
+#   api       FastAPI prediction server (loads @champion from the registry)
+#   train     One-off training container (profile: training)
+#
+# Usage
+# -----
+#   docker compose up -d                    # mlflow + airflow + api
+#   docker compose logs -f airflow
+#   docker compose --profile training run --rm train \
+#       python src/models/train.py --model rf \
+#           --data data/processed/ml_dataset.npz --output models/
+#   docker compose down
+#
+# Ports
+# -----
+#   MLflow   http://localhost:5000
+#   Airflow  http://localhost:8082
+#   API      http://localhost:8000
+#
+# Single source of truth for experiments
+# --------------------------------------
+#   ./mlruns is bind-mounted to /mlflow in every service, so the SQLite store
+#   (mlruns/mlruns.db) and artifacts (mlruns/artifacts/) are shared by the
+#   containers AND readable from the host. Clients never touch the store
+#   directly — they always go through the tracking server on :5000. This is
+#   what prevents the file-store / SQLite / named-volume split that
+#   previously hid runs.
+#
+#   Artifacts are proxied through the server (--serve-artifacts), so NEW runs
+#   record location-independent `mlflow-artifacts:/…` URIs instead of absolute
+#   container paths. That makes them fetchable from the host, from another
+#   machine, or from a future remote server with no shared filesystem.
+#
+#   Pre-existing runs (registered before this change) recorded absolute
+#   `/mlflow/artifacts/…` paths. They keep working because of the bind mount
+#   above — which is exactly why the mount must stay. Expect both URI styles
+#   to coexist in the DB; that is harmless.
+# =============================================================================
+
+x-project-env: &project-env
+  MLFLOW_TRACKING_URI: http://mlflow:5000
+  MLFLOW_EXPERIMENT_NAME: sea_ice_lead
+  MLFLOW_MODEL_PREFIX: model
+  MLFLOW_REGISTRY_NAME: MLModel
+  PROJECT_DIR: /app
+  PYTHONPATH: /app
+
+services:
+
+  # ── MLflow tracking server + registry ──────────────────────────────────────
+  mlflow:
+    image: sic-train:latest
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+      target: train
+    command: >
+      mlflow server
+        --backend-store-uri sqlite:////mlflow/mlruns.db
+        --artifacts-destination /mlflow/artifacts
+        --default-artifact-root mlflow-artifacts:/
+        --serve-artifacts
+        --host 0.0.0.0
+        --port 5000
+        --allowed-hosts "*"
+    ports:
+      - "5000:5000"
+    volumes:
+      - ./mlruns:/mlflow
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:5000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 15s
+    restart: unless-stopped
+
+  # ── Airflow (scheduler + webserver) — owns the pipeline ────────────────────
+  airflow:
+    image: sic-train:latest
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+      target: train
+    command: airflow standalone
+    environment:
+      <<: *project-env
+      AIRFLOW_HOME: /app/airflow
+      AIRFLOW__CORE__DAGS_FOLDER: /app/airflow/dags
+      AIRFLOW__CORE__LOAD_EXAMPLES: "False"
+      AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: sqlite:////app/airflow/airflow.db
+    env_file:
+      - path: .env
+        required: false
+    ports:
+      - "8082:8080"
+    volumes:
+      - ./airflow:/app/airflow
+      - ./src:/app/src
+      - ./configs:/app/configs
+      - ./data:/app/data
+      - ./models:/app/models
+      - ./reports:/app/reports
+      - ./logs:/app/logs
+      - ./mlruns:/mlflow
+    depends_on:
+      mlflow:
+        condition: service_healthy
+    restart: unless-stopped
+
+  # ── FastAPI prediction server ──────────────────────────────────────────────
+  api:
+    image: sic-serve:latest
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+      target: serve
+    ports:
+      - "8000:8000"
+    environment:
+      <<: *project-env
+    volumes:
+      - ./models:/app/models:ro
+    depends_on:
+      mlflow:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 20s
+    restart: unless-stopped
+
+  # ── JupyterLab (notebooks against the pipeline's own environment) ──────────
+  # Started only on demand:  make notebook   (or: docker compose --profile notebook up -d)
+  # Published on 127.0.0.1 only, so the token-less server is not reachable
+  # from other machines on your network.
+  notebook:
+    image: sic-train:latest
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+      target: train
+    command: >
+      jupyter lab
+        --ip=0.0.0.0
+        --port=8888
+        --no-browser
+        --ServerApp.token=''
+        --ServerApp.password=''
+        --ServerApp.root_dir=/app
+    environment:
+      <<: *project-env
+    ports:
+      - "127.0.0.1:8888:8888"
+    volumes:
+      - ./notebooks:/app/notebooks
+      - ./src:/app/src
+      - ./configs:/app/configs
+      - ./data:/app/data
+      - ./models:/app/models
+      - ./reports:/app/reports
+      - ./mlruns:/mlflow
+    profiles:
+      - notebook
+
+  # ── Training (run-once, not a long-running service) ────────────────────────
+  train:
+    image: sic-train:latest
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+      target: train
+    environment:
+      <<: *project-env
+    volumes:
+      - ./src:/app/src
+      - ./configs:/app/configs
+      - ./data:/app/data
+      - ./models:/app/models
+      - ./reports:/app/reports
+      - ./mlruns:/mlflow
+    depends_on:
+      mlflow:
+        condition: service_healthy
+    profiles:
+      - training        # only starts with: docker compose --profile training run train ...

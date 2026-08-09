@@ -1,0 +1,77 @@
+# =============================================================================
+# .dockerignore — exclude files from Docker build context
+# =============================================================================
+
+# Version control
+.git
+.gitignore
+
+# Python cache
+__pycache__/
+*.py[cod]
+*.pyo
+.pytest_cache/
+.mypy_cache/
+
+# Virtual environments / conda
+.venv/
+venv/
+env/
+*.egg-info/
+
+# Large data files (bind-mounted at runtime, not baked into image)
+data/raw/
+data/interim/
+data/processed/
+data/external/
+
+# Trained models (bind-mounted at runtime)
+models/*/
+!models/.gitkeep
+
+# Predictions
+data/predictions/
+
+# Reports and figures
+reports/figures/
+reports/metrics/
+
+# Logs
+logs/
+*.log
+*.out
+*.err
+
+# MLflow runs (bind-mounted or use remote server)
+mlruns/
+logs/mlflow/
+
+# Airflow state
+airflow/airflow.db
+airflow/logs/
+airflow/*.pid
+airflow/*.err
+airflow/simple_auth_manager_passwords.json.generated
+
+# Jupyter
+notebooks/
+*.ipynb
+.ipynb_checkpoints/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Singularity images
+*.sif
+*.simg
+
+# Secrets
+.env
+*.env

@@ -1,0 +1,70 @@
+{
+  "name": "Sea-ice & Lead Classification",
+
+  // Layer the dev-only overlay on top of the project's compose file, so the
+  // dev container shares the same image, network and MLflow server as the stack.
+  "dockerComposeFile": [
+    "../docker-compose.yml",
+    "docker-compose.yml"
+  ],
+  "service": "devcontainer",
+
+  // Repo is mounted here and the project is pip-installed here — keep them equal.
+  "workspaceFolder": "/app",
+
+  // Bring up MLflow alongside, so notebooks and scripts can log runs immediately.
+  // Airflow and the API are intentionally left out: start them with `make up`
+  // when you need them, rather than paying the RAM cost on every VS Code open.
+  "runServices": [
+    "devcontainer",
+    "mlflow"
+  ],
+
+  // Leave the stack running when VS Code closes ("stopCompose" would also stop
+  // MLflow, which is usually not what you want mid-experiment).
+  "shutdownAction": "none",
+
+  "remoteUser": "sic",
+
+  "forwardPorts": [5000, 8000, 8082, 8888],
+  "portsAttributes": {
+    "5000": { "label": "MLflow",     "onAutoForward": "silent" },
+    "8000": { "label": "API",        "onAutoForward": "silent" },
+    "8082": { "label": "Airflow",    "onAutoForward": "silent" },
+    "8888": { "label": "JupyterLab", "onAutoForward": "silent" }
+  },
+
+  "customizations": {
+    "vscode": {
+      "extensions": [
+        "ms-python.python",
+        "ms-python.vscode-pylance",
+        "ms-toolsai.jupyter",
+        "ms-python.flake8",
+        "redhat.vscode-yaml",
+        "ms-azuretools.vscode-docker"
+      ],
+      "settings": {
+        "python.defaultInterpreterPath": "/usr/local/bin/python",
+        "python.terminal.activateEnvironment": false,
+        "python.testing.pytestEnabled": true,
+        "python.testing.unittestEnabled": false,
+        "python.testing.pytestArgs": [
+          "tests",
+          "-m",
+          "not slow and not integration"
+        ],
+        "flake8.args": ["--max-line-length=100"],
+        "files.exclude": {
+          "**/__pycache__": true,
+          "**/*.egg-info": true
+        },
+        "jupyter.notebookFileRoot": "/app"
+      }
+    }
+  },
+
+  // Fails loudly at container-create time if the environment is wrong, rather
+  // than leaving you to discover it halfway through a notebook.
+  "postCreateCommand": "python -c \"import src, sklearn, tensorflow, mlflow; print('devcontainer ready — python', __import__('sys').version.split()[0])\""
+}

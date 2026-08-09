@@ -1,0 +1,46 @@
+# =============================================================================
+# Dev Container overlay — layered on top of ../docker-compose.yml
+#
+# Defines a dedicated `devcontainer` service rather than reusing one of the
+# running services. Attaching to `airflow` (as the VS Code template does) would
+# replace its command with `sleep infinity` and stop the scheduler.
+#
+# The whole repo is mounted at /app — the same path the image installs the
+# project to (pip install -e .), so imports resolve identically to the pipeline
+# and edits take effect immediately with no rebuild.
+# =============================================================================
+
+services:
+  devcontainer:
+    image: sic-train:latest
+    build:
+      # NOTE: relative paths here resolve against the *primary* compose file's
+      # directory (the repo root), NOT this file's directory. So these are
+      # written as if from the repo root — `..` would point above the project.
+      context: .
+      dockerfile: docker/Dockerfile
+      target: train
+
+    # Keep the container alive; VS Code starts its own server inside it.
+    command: sleep infinity
+
+    environment:
+      MLFLOW_TRACKING_URI: http://mlflow:5000
+      MLFLOW_EXPERIMENT_NAME: sea_ice_lead
+      MLFLOW_MODEL_PREFIX: model
+      MLFLOW_REGISTRY_NAME: MLModel
+      PROJECT_DIR: /app
+      PYTHONPATH: /app
+
+    volumes:
+      # Whole repo, so VS Code can edit anything (src, configs, notebooks, DAG).
+      # Paths are relative to the repo root — see the note on build.context above.
+      - .:/app:cached
+      # Keep the artifact path identical to the other services.
+      - ./mlruns:/mlflow
+
+    # Image user is uid 1000, which matches the host user — files created in the
+    # container stay owned by you, not root.
+    user: sic
+
+    working_dir: /app

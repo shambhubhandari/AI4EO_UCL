@@ -1,0 +1,68 @@
+# Model Hyperparameters — Sea-ice and Lead Classification
+#
+# Six classifier families:
+#   cnn  — 2D CNN for 3×3×21 spectral patches (Keras)
+#   rf   — Random Forest, flat 189-feature input (sklearn)
+#   vit  — Vision Transformer for 3×3×21 patches (Keras)
+#   poly — Polynomial features + Logistic Regression (sklearn)
+#   nn   — MLP with dropout and early stopping (Keras)
+#   gp   — Gaussian Process Classifier, RBF kernel (sklearn)
+#
+# Values are forwarded as **kwargs to train() → model __init__.
+# The training: section provides shared split / seed settings.
+
+models:
+  cnn:
+    filters:      32
+    dense_units:  64
+    dropout:      0.3
+    epochs:       8      # laptop-tuned (was 20)
+    batch_size:   256
+    lr:           0.001
+    patience:     5
+
+  rf:
+    n_estimators:      100
+    max_depth:         null   # null = grow until leaves are pure
+    min_samples_split: 2
+    class_weight:      "balanced"
+
+  vit:
+    patch_size:         1     # pixel-level tokens (each of 9 spatial pixels = 1 token)
+    projection_dim:     32
+    num_heads:          4
+    transformer_layers: 4
+    mlp_units:          [256, 128]
+    dropout:            0.1
+    epochs:             8    # laptop-tuned (was 20)
+    batch_size:         256
+    lr:                 0.001
+    patience:           5
+
+  poly:
+    degree: 2
+    C:      1.0               # inverse regularisation strength
+
+  nn:
+    hidden_units: 256
+    epochs:       15     # laptop-tuned (was 50)
+    batch_size:   256
+    dropout_rate: 0.3
+    patience:     5
+    lr:           0.001
+
+  gp:
+    n_restarts:     1
+    max_train_size: 500       # GP is O(n³); cap to keep wall-time < 5 min
+
+training:
+  random_state:     42
+  test_size:        0.2
+  validation_split: 0.1      # used by Keras fit() internally
+
+  # ── Laptop / quick-run sizing ───────────────────────────────────────────────
+  # Cap the number of patches used for training (stratified, so the sea_ice /
+  # lead balance is preserved). The full dataset is 19,792 patches; at 4000 a
+  # full 6-model Optuna sweep finishes in minutes rather than hours on CPU.
+  # Set to null to train on everything for a final/production run.
+  max_samples: 4000
